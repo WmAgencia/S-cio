@@ -37,7 +37,7 @@ export async function officialGraph(path,token,{env=process.env,request=fetch,pa
  let response,data;
  try{response=await request(url,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(12000)});data=await response.json();}
  catch{throw fail(503,'Meta indisponível. Tente novamente.');}
- if(!response.ok||data.error)throw fail(data.error?.code===190?409:503,'A Meta não autorizou a consulta. Reconecte sua conta e confira as permissões.');
+ if(!response.ok||data.error)throw Object.assign(fail(data.error?.code===190?409:503,'A Meta não autorizou a consulta. Reconecte sua conta e confira as permissões.'),{metaCode:Number(data.error?.code)||null});
  // Never forward provider paging URLs (which can embed access tokens).
  return data;
 }
