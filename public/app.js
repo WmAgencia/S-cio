@@ -637,7 +637,7 @@ async function channels(){
  '<div class="info-strip">'+(!waConfig.configured?
  'O serviço de conexão do Sócio está indisponível no momento.':'Somente proprietários e administradores podem conectar novos números.')+'</div>')+
  '<div id="waQrPanel" class="wa-qr-panel hidden" aria-live="polite"><h3>Escaneie para conectar</h3>'+
- '<img id="waQrImage" class="wa-qr-image" width="270" height="270" alt="QR Code de conexão WhatsApp" style="display:none">'+
+ '<img id="waQrImage" class="wa-qr-image" width="270" height="270" alt="QR Code de conexão WhatsApp">'+
  '<p id="waQrHelp" class="form-note">Preparando QR Code...</p>'+
  '<button class="btn soft" type="button" id="waQrClose">Fechar QR Code</button></div>'+
  '</section><section class="card card-pad wa-list"><div class="wa-list-head"><div><h2>Seus números</h2>'+
@@ -767,7 +767,7 @@ async function legacyMarketing(){
    noAccounts?'Login autorizado, mas nenhuma conta de anúncios foi liberada.':
    'Login autorizado. A leitura das contas ainda precisa ser confirmada ou atualizada.';
   const existing=accountCards(key,legacy);
-  return '<section class="card" style="padding:24px;margin-bottom:18px">'+
+  return '<section class="card sp-card-roomy">'+
    '<h2>'+e(label)+'</h2>'+
    '<p>'+e(description)+'</p>'+
    '<p class="form-note">'+e(statusText)+'</p>'+
@@ -784,10 +784,10 @@ async function legacyMarketing(){
  view.innerHTML=heading('META ADS','Meta Ads.',
   'Apenas conecte a sua conta. Sem códigos, scripts ou configurações de API.')+
   item('meta','Meta Ads','Conecte o Facebook e escolha as contas de anúncios que deseja autorizar.','pipeboard_meta')+
-  '<section class="card" style="padding:22px">'+
+  '<section class="card sp-card-tight">'+
    '<h2>Relatórios</h2>'+
    (reports.length?
-    '<div style="overflow-x:auto"><table class="table"><thead><tr><th>Data</th><th>Campanha</th>'+
+    '<div class="sp-scroll-x"><table class="table"><thead><tr><th>Data</th><th>Campanha</th>'+
     '<th>Impressões</th><th>Cliques</th><th>Investimento (moeda da conta)</th></tr></thead><tbody>'+
     reports.slice(0,30).map(r=>'<tr><td>'+e(String(r.date||'').slice(0,10))+'</td>'+
      '<td>'+e(r.campaign_name)+'</td><td>'+e(r.impressions)+'</td><td>'+e(r.clicks)+
@@ -795,7 +795,7 @@ async function legacyMarketing(){
     '</tbody></table></div>':
     '<p class="form-note">Quando uma conta for vinculada e a leitura de dados estiver confirmada, os relatórios aparecerão aqui.</p>')+
   '</section>'+
-  '<p class="form-note" style="margin-top:12px">A autorização do Pipeboard não comprova, por si só, que uma conta de anúncios foi vinculada.'+
+  '<p class="form-note sp-mt12">A autorização do Pipeboard não comprova, por si só, que uma conta de anúncios foi vinculada.'+
   ' Nenhuma campanha será criada, alterada ou ativada sem permissão e confirmação separadas.</p>';
  view.querySelectorAll('[data-marketing-oauth]').forEach(btn=>btn.addEventListener('click',()=>action(async()=>{
   const result=await api('/api/marketing/oauth/start','POST',{provider:btn.dataset.marketingOauth});
@@ -1376,7 +1376,7 @@ async function agent(){
  const labHistory=[]; // local to this training screen, never saved as customer memory
  view.innerHTML=
  '<div class="two-pane train"><div class="card card-pad"><div class="section-title">Identidade e comportamento</div><form id="agentForm" class="form-stack"><label>Nome do agente<input name="name" required maxlength="80" value="'+e(ag.name||'Sócio')+'"></label><label>Tom de voz<input name="tone" required maxlength="300" value="'+e(ag.tone||'Profissional e natural')+'"></label><label>Instruções e limites<textarea name="instructions" required maxlength="6000" rows="8">'+e(ag.instructions||'')+'</textarea></label><label>Modo operacional<select name="enabled"><option value="false"'+(!ag.enabled?' selected':'')+'>Em preparação</option><option value="true"'+(ag.enabled?' selected':'')+'>Preparado para integrar (não envia sozinho)</option></select></label><label class="agent-campaign-only"><input type="checkbox" name="campaignLeadsOnly"'+(ag.campaign_leads_only?' checked':'')+'> <span><strong>Só atender quem veio das campanhas</strong><small>Com esta opção marcada, a IA responde apenas conversas iniciadas por um anúncio (clique para o WhatsApp). Clientes orgânicos ficam com a equipe.</small></span></label><button type="submit" class="btn primary">Salvar personalidade →</button><p class="form-note">Marcar como preparado não conecta um WhatsApp ou libera envios automáticos.</p></form></div>'+
- '<div class="card"><div class="panel-head"><div><h2>Laboratório de conversas</h2><p>Faça perguntas como se fosse um cliente.</p></div>'+badge('Simulação','gray')+'</div><div class="messages-preview" id="simulationMessages"><div class="bubble">Olá! Este é seu laboratório. Configure produtos e treinamento e faça uma pergunta para experimentar a personalidade do seu Sócio.</div></div><p class="form-note" id="simulationQuality" role="status" aria-live="polite">Teste isolado: nenhuma mensagem é enviada ao WhatsApp. A revisão automática avalia apenas sinais de linguagem.</p><p class="form-note" id="simulationEvidence" aria-live="polite">A origem das informações aprovadas aparecerá aqui quando a busca estiver ativada.</p><form class="chat-compose" id="simulateForm"><input name="message" required maxlength="1200" placeholder="Ex.: Quais serviços vocês oferecem?" autocomplete="off"><button type="submit" class="btn primary">Enviar ↗</button></form>'+(missing?'<div class="info-strip" style="margin:14px">Configure GROQ_API_KEY no Railway para ativar as respostas do Groq no simulador.</div>':'')+'</div></div>';
+ '<div class="card"><div class="panel-head"><div><h2>Laboratório de conversas</h2><p>Faça perguntas como se fosse um cliente.</p></div>'+badge('Simulação','gray')+'</div><div class="messages-preview" id="simulationMessages"><div class="bubble">Olá! Este é seu laboratório. Configure produtos e treinamento e faça uma pergunta para experimentar a personalidade do seu Sócio.</div></div><p class="form-note" id="simulationQuality" role="status" aria-live="polite">Teste isolado: nenhuma mensagem é enviada ao WhatsApp. A revisão automática avalia apenas sinais de linguagem.</p><p class="form-note" id="simulationEvidence" aria-live="polite">A origem das informações aprovadas aparecerá aqui quando a busca estiver ativada.</p><form class="chat-compose" id="simulateForm"><input name="message" required maxlength="1200" placeholder="Ex.: Quais serviços vocês oferecem?" autocomplete="off"><button type="submit" class="btn primary">Enviar ↗</button></form>'+(missing?'<div class="info-strip sp-m14">Configure GROQ_API_KEY no Railway para ativar as respostas do Groq no simulador.</div>':'')+'</div></div>';
  $('#agentForm').addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.currentTarget,picked=formValues(form);await action(async()=>{await api('/api/agent','PUT',{...picked,enabled:picked.enabled==='true',campaignLeadsOnly:Boolean(form.querySelector('[name=campaignLeadsOnly]')?.checked)});toast('Personalidade atualizada.');await agent();});});
  $('#simulateForm').addEventListener('submit',async ev=>{
   ev.preventDefault();const form=ev.currentTarget,txt=val(form,'message');if(!txt)return;
@@ -1575,7 +1575,7 @@ async function openThread(convId){
 }
 async function settings(){
  view.innerHTML=heading('CONTA','Configurações da conta.','Atualize seus dados de acesso e a segurança do seu perfil.')+
- '<section class="card card-pad" style="margin-bottom:18px"><div class="section-title">Minha conta</div>'+
+ '<section class="card card-pad sp-mb18"><div class="section-title">Minha conta</div>'+
  '<div class="socio-my-account"><form id="myPhoneForm" class="form-stack">'+
  '<label>Meu celular para login<input name="phone" type="tel" maxlength="32" autocomplete="tel" value="'+e(state.me?.user?.phone||'')+'" placeholder="(15) 99999-9999"></label>'+
  '<label>Senha atual<input name="currentPassword" type="password" required autocomplete="current-password"></label>'+
