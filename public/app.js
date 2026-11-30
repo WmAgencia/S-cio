@@ -1692,6 +1692,7 @@ async function admin(){
    '<button type="button" class="btn sm soft" data-feature-edit="'+e(t.id)+'">Funcionalidades</button> '+
    (t.meta_account_id?'<a class="btn sm soft" href="/api/admin/tenants/'+e(t.id)+'/meta-ads/open" target="_blank" rel="noopener noreferrer">Abrir Meta Ads</a> '+
     '<button type="button" class="btn sm soft" data-master-meta-check="'+e(t.id)+'">Conferir meu acesso</button> '+
+    '<button type="button" class="btn sm soft" data-master-meta-inspect="'+e(t.id)+'">Inspecionar conta</button> '+
     '<span role="status" class="form-note" data-master-meta-status></span> ':
     '<span class="form-note">Meta Ads sem conta disponível</span> ')+
    (t.features?.whatsapp!==false?'<button type="button" class="btn sm soft" data-master-whatsapp="'+e(t.id)+'">Verificar WhatsApp</button> ':'')+
@@ -1706,6 +1707,9 @@ async function admin(){
  '<select id="masterCompanyPlan" aria-label="Filtrar por plano"><option value="">Todos os planos</option><option value="essencial">Essencial</option><option value="equipe">Equipe</option><option value="voz">Voz</option></select></div>'+
  '<div class="table-wrap"><table class="data-table"><thead><tr><th>Empresa</th><th>Plano</th><th>Situação</th><th>Teste 7 dias</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
  '<div class="master-company-summary" id="masterCompanyShown">'+tenants.length+' empresas exibidas</div></section>'+
+ '<section class="card card-pad hidden" id="masterMetaInspection" aria-labelledby="masterMetaInspectionTitle"><div class="socio-clean-head"><h2 id="masterMetaInspectionTitle">Inspeção Meta Ads</h2><button type="button" class="btn sm soft" id="masterMetaInspectionClose">Fechar</button></div>'+
+ '<p class="form-note">Consulta em tempo real com o acesso do gestor. Somente leitura: nenhuma campanha ou orçamento será alterado.</p><label>Período <select id="masterMetaPeriod"><option value="last_7d">Últimos 7 dias</option><option value="last_30d">Últimos 30 dias</option><option value="today">Hoje</option><option value="yesterday">Ontem</option><option value="this_month">Este mês</option></select></label> <button type="button" class="btn sm soft" id="masterMetaRefresh">Atualizar</button>'+
+ '<p role="status" id="masterMetaInspectionStatus" class="form-note"></p><div id="masterMetaInspectionBody"></div><button type="button" class="btn sm soft hidden" id="masterMetaMore">Próxima página de campanhas</button></section>'+
  '<div class="socio-popup-backdrop hidden" id="companyModal"><section class="socio-popup-surface socio-company-popup" role="dialog" aria-modal="true" aria-labelledby="companyHeading">'+
   '<div class="socio-popup-header"><div><small>ADMINISTRAÇÃO MASTER</small><h2 id="companyHeading">Nova empresa</h2>'+
   '<p>Consulte o CNPJ para preencher os dados públicos automaticamente.</p></div>'+
@@ -1898,6 +1902,52 @@ async function admin(){
    if(output.isConnected)output.textContent=messages[status]||'A verificação não retornou um resultado.';
   }catch(error){if(output.isConnected)output.textContent=errMsg(error);}
   finally{button.disabled=false;}
+ }));
+ // Each new inspection invalidates any earlier response, without switching
+ // the SaaS session or the selected Meta account of either company.
+ const inspector=$('#masterMetaInspection'),inspectionStatus=$('#masterMetaInspectionStatus'),
+  inspectionBody=$('#masterMetaInspectionBody'),inspectionPeriod=$('#masterMetaPeriod'),
+  inspectionMore=$('#masterMetaMore'),inspectionRefresh=$('#masterMetaRefresh');
+ let inspectionTenant=null,inspectionCursor=null,inspectionSerial=0,inspectionAbort=null;
+ const clearInspection=()=>{inspectionSerial++;inspectionAbort?.abort();inspectionAbort=null;inspectionCursor=null;inspectionBody.replaceChildren();inspectionStatus.textContent='';inspectionMore.classList.add('hidden');};
+ const displayNumber=(n,digits=0)=>Number.isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:digits}):'—';
+ const displayMoney=(n,currency)=>{if(!Number.isFinite(n)||!currency)return '—';try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(n);}catch{return '—';}};
+ const displayBudget=(n,currency)=>!Number.isFinite(n)?'—':['BRL','USD','EUR'].includes(currency)?displayMoney(n/100,currency):displayNumber(n)+' unidades mínimas'+(currency?' ('+currency+')':'');
+ const accessMessage={manager_connection_required:'Conecte ou reconecte seu próprio login Meta no ambiente da agência, com a permissão de leitura de anúncios.',account_not_visible:'A Meta não confirmou acesso a esta conta. Confira se o cliente compartilhou o ativo com seu perfil ou empresa na Meta.'};
+ async function loadInspection(after=null){
+  if(!inspectionTenant||!inspector.isConnected)return;
+  clearInspection();const serial=inspectionSerial;const target=inspectionTenant;
+  const controller=new AbortController();inspectionAbort=controller;
+  const timeout=setTimeout(()=>controller.abort(),30000);
+  inspectionRefresh.disabled=true;inspectionPeriod.disabled=true;inspectionStatus.textContent='Consultando a Meta…';
+  try{
+   const params=new URLSearchParams({period:inspectionPeriod.value});
+   if(after)params.set('after',after);
+   const result=await api('/api/admin/tenants/'+target+'/meta-ads/inspect?'+params.toString(),'GET',undefined,{}, {signal:controller.signal});
+   if(serial!==inspectionSerial||!inspector.isConnected||target!==inspectionTenant)return;
+   if(result.status!=='account_visible'){inspectionStatus.textContent=accessMessage[result.status]||'A inspeção não foi confirmada.';return;}
+   const account=result.account,metric=result.metrics||{};
+   inspectionStatus.textContent='Acesso confirmado pela Meta. '+(account.status===1?'Conta ativa.':'Código de situação da conta: '+(account.status??'não informado')+'.');
+   const summary=[['Investimento',displayMoney(metric.spend,account.currency)],['Impressões',displayNumber(metric.impressions)],['Alcance',displayNumber(metric.reach)],['Cliques',displayNumber(metric.clicks)],['CTR',Number.isFinite(metric.ctr)?displayNumber(metric.ctr,2)+'%':'—'],['CPC',displayMoney(metric.cpc,account.currency)],['CPM',displayMoney(metric.cpm,account.currency)]];
+   const metrics=result.metricsStatus==='reported'?'<dl class="table-detail">'+summary.map(([name,value])=>'<dt>'+e(name)+'</dt><dd>'+e(value)+'</dd>').join('')+'</dl>':
+    '<p class="form-note">'+(result.metricsStatus==='no_data'?'A Meta não retornou métricas para o período.':'Métricas indisponíveis ou sem permissão nesta consulta.')+'</p>';
+   const campaigns=Array.isArray(result.campaigns)?result.campaigns:null;
+   const listing=campaigns===null?'<p class="form-note">Campanhas indisponíveis ou sem permissão nesta consulta.</p>':!campaigns.length?'<p class="form-note">Nenhuma campanha nesta página.</p>':
+    '<div class="table-wrap"><table class="data-table"><thead><tr><th>Campanha</th><th>Situação efetiva</th><th>Objetivo</th><th>Orçamento diário</th><th>Orçamento total</th></tr></thead><tbody>'+
+    campaigns.map(c=>'<tr><td><strong>'+e(c.name||c.id)+'</strong><div class="table-detail">'+e(c.id)+'</div></td><td>'+e(c.effectiveStatus||c.status||'—')+'</td><td>'+e(c.objective||'—')+'</td><td>'+e(displayBudget(c.dailyBudgetMinor,account.currency))+'</td><td>'+e(displayBudget(c.lifetimeBudgetMinor,account.currency))+'</td></tr>').join('')+'</tbody></table></div>';
+   inspectionBody.innerHTML='<h3>'+e(result.tenantName||'Empresa')+' · '+e(account.name||account.id)+'</h3><p class="form-note">'+e(account.id)+' · '+e(account.currency||'Moeda não informada')+' · '+e(account.timezone||'Fuso não informado')+'</p>'+
+    '<h3>Métricas da conta no período</h3>'+metrics+'<h3>Campanhas desta página</h3>'+listing+
+    (result.hasMore?'<p class="form-note">Listagem parcial. Consulte a próxima página; estes registros não representam o total de campanhas.</p>':'');
+   inspectionCursor=result.nextCursor||null;inspectionMore.classList.toggle('hidden',!inspectionCursor);
+  }catch(error){if(serial===inspectionSerial&&inspector.isConnected)inspectionStatus.textContent=controller.signal.aborted?'A consulta excedeu o tempo limite. Atualize para tentar novamente.':errMsg(error);}
+  finally{clearTimeout(timeout);if(serial===inspectionSerial){inspectionRefresh.disabled=false;inspectionPeriod.disabled=false;}}
+ }
+ $('#masterMetaInspectionClose').addEventListener('click',()=>{clearInspection();inspectionTenant=null;inspector.classList.add('hidden');inspectionRefresh.disabled=false;inspectionPeriod.disabled=false;});
+ inspectionRefresh.addEventListener('click',()=>loadInspection());
+ inspectionPeriod.addEventListener('change',()=>loadInspection());
+ inspectionMore.addEventListener('click',()=>{const cursor=inspectionCursor;if(cursor)loadInspection(cursor);});
+ view.querySelectorAll('[data-master-meta-inspect]').forEach(button=>button.addEventListener('click',()=>{
+  inspectionTenant=button.dataset.masterMetaInspect;inspectionPeriod.value='last_7d';inspector.classList.remove('hidden');inspector.scrollIntoView?.({block:'start',behavior:'smooth'});loadInspection();
  }));
  view.querySelectorAll('[data-master-whatsapp]').forEach(b=>b.addEventListener('click',()=>action(async()=>{
   if(b.disabled)return;
