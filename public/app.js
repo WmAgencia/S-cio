@@ -1690,7 +1690,9 @@ async function admin(){
    '<td>'+badge(({active:'Ativa',trial:'Em teste',paused:'Pausada'})[t.status]||t.status,t.status==='active'?'green':'gray')+'</td><td>'+e(trialLabel(t))+'</td>'+
    '<td><div class="master-company-edit"><button type="button" class="btn sm soft" data-company-edit="'+e(t.id)+'">Editar</button> '+
    '<button type="button" class="btn sm soft" data-feature-edit="'+e(t.id)+'">Funcionalidades</button> '+
-   (t.meta_account_id?'<a class="btn sm soft" href="/api/admin/tenants/'+e(t.id)+'/meta-ads/open" target="_blank" rel="noopener noreferrer">Abrir Meta Ads</a> ':
+   (t.meta_account_id?'<a class="btn sm soft" href="/api/admin/tenants/'+e(t.id)+'/meta-ads/open" target="_blank" rel="noopener noreferrer">Abrir Meta Ads</a> '+
+    '<button type="button" class="btn sm soft" data-master-meta-check="'+e(t.id)+'">Conferir meu acesso</button> '+
+    '<span role="status" class="form-note" data-master-meta-status></span> ':
     '<span class="form-note">Meta Ads sem conta disponível</span> ')+
    (t.features?.whatsapp!==false?'<button type="button" class="btn sm soft" data-master-whatsapp="'+e(t.id)+'">Verificar WhatsApp</button> ':'')+
    '<button type="button" class="btn sm ghost" data-switch="'+e(t.id)+'">'+
@@ -1882,6 +1884,21 @@ async function admin(){
   }catch(error){toast(errMsg(error),true);}
   finally{submit.disabled=false;}
  });
+ view.querySelectorAll('[data-master-meta-check]').forEach(button=>button.addEventListener('click',async()=>{
+  const output=button.parentElement.querySelector('[data-master-meta-status]');
+  button.disabled=true;output.textContent='Conferindo seu acesso na Meta…';
+  try{
+   const {status}=await api('/api/admin/tenants/'+button.dataset.masterMetaCheck+'/meta-ads/access');
+   const messages={
+    account_visible:'A conta aparece na sua autorização Meta. Confira seu nível de acesso no Gerenciador.',
+    account_not_visible:'A conta não aparece na sua autorização. Peça ao cliente acesso ao ativo na Meta e confira seu login.',
+    list_partial:'Sua lista de contas é parcial. Confirme o acesso no Gerenciador.',
+    manager_connection_required:'Conecte ou reconecte seu próprio login Meta nas Conexões do ambiente da agência para verificar.'
+   };
+   if(output.isConnected)output.textContent=messages[status]||'A verificação não retornou um resultado.';
+  }catch(error){if(output.isConnected)output.textContent=errMsg(error);}
+  finally{button.disabled=false;}
+ }));
  view.querySelectorAll('[data-master-whatsapp]').forEach(b=>b.addEventListener('click',()=>action(async()=>{
   if(b.disabled)return;
   b.disabled=true;

@@ -2210,7 +2210,7 @@ async function handle(req,res){
   needPlatform(a);
   return json(res,200,await getMasterSaasMonitor(pool,a));
  }
- const masterMetaAds=pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/meta-ads\/open$/i);
+ const masterMetaAds=pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/meta-ads\/(open|access)$/i);
  if(method==='GET'&&masterMetaAds){
   needPlatform(a);
   const tenantId=masterMetaAds[1];
@@ -2218,6 +2218,22 @@ async function handle(req,res){
    "WHERE t.id=$1 AND COALESCE((t.features->>'meta_ads')::boolean,true)",[tenantId]);
   const account=result.rows[0]?.account_id?.match(/^act_([0-9]{4,20})$/);
   if(!account)throw fail(404,'Esta empresa não tem uma conta de anúncios Meta vinculada e disponível.');
+  if(masterMetaAds[2]==='access'){
+   if(!await limiter('sim','master-meta-access:'+a.user_id,60000,12))
+    throw fail(429,'Aguarde antes de verificar outra conta Meta.');
+   const home=(await query('SELECT status,features FROM tenants WHERE id=$1',[a.tenant_id])).rows[0];
+   if(!home)throw fail(404,'Ambiente do gestor não encontrado.');
+   let accounts;
+   try{
+    accounts=await officialAccounts(pool,{...a,active_tenant_id:a.tenant_id,
+     tenant_status:home.status,features:parseTenantFeatures(home.features)},{fresh:true});
+   }catch(error){
+    if(error.status===409)return json(res,200,{status:'manager_connection_required'});
+    throw error;
+   }
+   const found=accounts.accounts.some(item=>item.id===account[0]);
+   return json(res,200,{status:found?'account_visible':accounts.hasMore?'list_partial':'account_not_visible'});
+  }
   const destination=new URL('https://adsmanager.facebook.com/adsmanager/manage/campaigns');
   destination.searchParams.set('act',account[1]);
   await audit(a,'platform.meta_ads_opened',{targetTenantId:tenantId,accountId:account[0]});

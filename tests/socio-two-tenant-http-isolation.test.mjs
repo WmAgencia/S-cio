@@ -103,6 +103,10 @@ test('Two real HTTP tenants isolate WhatsApp, products/media, training, Meta dec
  assert.equal((await raw(openAds(tb),'GET',undefined,master)).status,404);
  await db.query("INSERT INTO meta_official_grants(tenant_id,user_id,meta_user_id,token_encrypted,scopes,expires_at) SELECT tenant_id,id,'123','fixture-only',ARRAY['ads_read'],now()+interval '1 hour' FROM users WHERE tenant_id=$1",[ta]);
  await db.query('INSERT INTO meta_official_account_selections(tenant_id,user_id,account_id,account_name) VALUES($1,(SELECT id FROM users WHERE tenant_id=$1 LIMIT 1),$2,$3)',[ta,'act_123456','Conta A']);
+ const checkMeta=tenant=>openAds(tenant).replace('/open','/access');
+ assert.equal((await raw(checkMeta(ta),'GET',undefined,ownerA)).status,403);
+ assert.deepEqual((await raw(checkMeta(ta),'GET',undefined,master)).body,{status:'manager_connection_required'},
+  'The check must use the Master owner grant, never the customer grant');
  const launch=await raw(openAds(ta)+'?act=999999','GET',undefined,master);
  assert.equal(launch.status,303);
  assert.equal(launch.headers.get('location'),'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=123456');
