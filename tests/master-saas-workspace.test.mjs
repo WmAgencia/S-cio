@@ -91,3 +91,10 @@ test('Master dashboard renders live counts and charts from authorized API result
  assert.match(root.innerHTML,/Faturamento mensal recorrente/);
  await assert.rejects(globalThis.SocioMasterDashboard.render({root,api,me:{user:{platformOwner:false}},navigate:()=>{}}));
 });
+
+
+test('Master shows a single Meta Ads action opening the selected account in the native manager',()=>{
+ const app=read('public/app.js');
+ assert.match(app,/meta-ads\/open" target="_blank" rel="noopener noreferrer"[^>]*>Inspecionar conta<\/a>/);
+ assert.doesNotMatch(app,/data-master-meta-check|data-master-meta-inspect|Conferir meu acesso/);
+});
