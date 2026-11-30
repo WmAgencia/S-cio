@@ -107,6 +107,12 @@ test('Two real HTTP tenants isolate WhatsApp, products/media, training, Meta dec
  assert.equal((await raw(checkMeta(ta),'GET',undefined,ownerA)).status,403);
  assert.deepEqual((await raw(checkMeta(ta),'GET',undefined,master)).body,{status:'manager_connection_required'},
   'The check must use the Master owner grant, never the customer grant');
+ const inspectMeta=tenant=>openAds(tenant).replace('/open','/inspect');
+ assert.equal((await raw(inspectMeta(ta),'GET',undefined,ownerA)).status,403);
+ assert.equal((await raw(inspectMeta(ta),'GET',undefined,ownerB)).status,403);
+ assert.equal((await raw(inspectMeta(tb),'GET',undefined,master)).status,404);
+ assert.deepEqual((await raw(inspectMeta(ta)+'?accountId=act_999999','GET',undefined,master)).body,{status:'manager_connection_required'});
+ assert.equal((await raw(inspectMeta(ta)+'?period=invalid','GET',undefined,master)).status,422);
  const launch=await raw(openAds(ta)+'?act=999999','GET',undefined,master);
  assert.equal(launch.status,303);
  assert.equal(launch.headers.get('location'),'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=123456');
