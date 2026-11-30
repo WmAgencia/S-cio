@@ -13,7 +13,7 @@ export const TABLES=Object.freeze([
  'socio_owner_groups','socio_daily_owner_reports','socio_owner_commands','socio_traffic_decisions','socio_product_knowledge',
  'socio_ads_meta_video_uploads',
  'socio_billing_accounts','socio_billing_webhook_events','socio_trial_claims','socio_google_ads_states',
- 'socio_google_ads_grants','socio_tracking_sites','socio_tracking_events','rate_limits'
+ 'socio_google_ads_grants','socio_tracking_sites','socio_tracking_events','rate_limits','traffic_campaign_goals'
 ]);
 const validName=v=>/^[a-z][a-z0-9_]*$/.test(v);
 const qi=v=>{if(!validName(v))throw new Error('Unsafe SQL identifier');return '"'+v+'"';};
