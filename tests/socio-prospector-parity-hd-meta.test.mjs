@@ -107,6 +107,17 @@ test('Semantic turns hold incomplete fragments like Prospector, and merge follow
  assert.equal(combined.hold,false);
  assert.equal(combined.text,'Eu preciso que você analise a campanha de ontem.');
  assert.equal(buffer.pending,0);
+ // The recogniser punctuates every sentence; a trailing period must not end a
+ // thought that stops on a connector.
+ assert.equal(semanticTurnAssessment('Quero criar uma campanha para.').incomplete,true);
+ assert.equal(semanticTurnAssessment('Preciso que você pause a campanha de').incomplete,true);
+ assert.equal(semanticTurnAssessment('Quero criar uma campanha para Sorocaba.').incomplete,false);
+ assert.equal(semanticTurnAssessment('Quais campanhas estão ativas?').incomplete,false);
+ const punctuated=newSemanticTurnBuffer();
+ assert.equal(punctuated.take('Quero criar uma campanha para.',{now:10}).hold,true);
+ const merged=punctuated.take('vender bolos em Sorocaba.',{now:400});
+ assert.equal(merged.hold,false);
+ assert.equal(merged.text,'Quero criar uma campanha para. vender bolos em Sorocaba.');
 });
 test('UI and CSS explicitly show media play control and prevent overflow',()=>{
  const ui=read('public/socio-workspace-ui.js'),css=read('public/socio-executive.css');
