@@ -1352,7 +1352,9 @@
     '<div class="px-conn-list">'+(waList.length?waList.map(w=>
       '<div class="px-conn-row"><span class="px-live-dot '+(w.status==='connected'?'on':'')+'"></span><span><strong>'+esc(w.label||'WhatsApp')+'</strong><small>'+esc((w.phone||'').startsWith('pending-')?'Aguardando QR':w.phone||'Sem telefone confirmado')+'</small></span></div>').join(''):
      empty('Nenhum número conectado ainda.'))+'</div>'+
-    '<div class="px-conn-actions">'+connectBtn('+ Conectar WhatsApp','data-px-wa',manageWa)+'</div></section>'+
+    '<div class="px-conn-actions">'+connectBtn('+ Conectar WhatsApp','data-px-wa',manageWa)+
+     connectBtn('Verificar conexão','data-px-wa-check',manageWa&&me?.tenant?.features?.whatsapp!==false)+
+     '</div><p class="px-muted" role="status" data-px-wa-check-result></p></section>'+
    '<section class="px-conn-card"><div class="px-conn-head"><span class="px-conn-icon meta">f</span><div><h2>Meta Ads</h2><p>Login seguro com Facebook</p></div><span class="px-status '+(metaConnected?'on':'off')+'">'+(metaConnected?'Autorizado':'Pendente')+'</span></div>'+
     '<div class="px-conn-list"><p class="px-muted">'+(metaSelected?'Conta selecionada: <strong>'+esc(metaSelected.account_name||metaSelected.account_id)+'</strong>':
       metaConnected?'Autorização recebida. Escolha uma conta de anúncios.':'Nenhuma conta Meta conectada.')+'</p>'+
@@ -1376,6 +1378,23 @@
   root.querySelector('[data-px-wa]')?.addEventListener('click',()=>globalThis.SocioUX?.openQr({
    api,toast:msg=>{const el=root.querySelector('.px-provenance');if(el)el.textContent=msg;},canManage:manageWa,
    onConnected:()=>{clearCache();return connections({root,api,me,navigate});}}));
+  root.querySelector('[data-px-wa-check]')?.addEventListener('click',async ev=>{
+   const button=ev.currentTarget,output=root.querySelector('[data-px-wa-check-result]');
+   button.disabled=true;output.textContent='Conferindo o número no gateway…';
+   try{
+    const result=await api('/api/waakg/diagnostics');
+    if(renderId!==renderSerial||!output.isConnected)return;
+    const gateway=result.gateway||{};
+    output.textContent=[
+     (gateway.verified||0)+' número(s) confirmado(s)',
+     (gateway.disconnected||0)+' desconectado(s)',
+     (gateway.numberMismatch||0)+' com número divergente',
+     (gateway.unreachable||0)+' indisponível(is)',
+     ...(Array.isArray(result.blockers)?result.blockers:[])
+    ].join(' · ');
+   }catch(error){if(renderId===renderSerial&&output.isConnected)output.textContent=error.message;}
+   finally{button.disabled=false;}
+  });
   root.querySelector('[data-px-meta]')?.addEventListener('click',async ev=>{
    ev.currentTarget.disabled=true;try{const r=await api('/api/marketing/official/connect','POST',{});safeLocation(r.authorizationUrl,'facebook.com');}
    catch(e){root.querySelector('.px-provenance').textContent=e.message;ev.currentTarget.disabled=false;}
