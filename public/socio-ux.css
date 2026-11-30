@@ -235,3 +235,16 @@
 @media(prefers-reduced-motion:reduce){.ai-guide-tabs button{transition:none}}
 
 .flow-image-card{max-width:900px;margin:0 auto}.flow-image-card textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;margin:12px 0 18px;padding:14px;font:inherit;line-height:1.6;color:inherit;background:var(--surface,#20150e);border:1px solid var(--border,#68452f);border-radius:12px}.flow-image-actions{display:flex;gap:10px;flex-wrap:wrap}.flow-image-result{display:block;width:100%;height:auto;border-radius:14px;margin:18px 0}.flow-image-card textarea:focus-visible{outline:2px solid #efb078;outline-offset:3px}
+
+/* Inline style attributes are blocked by the Content Security Policy, so the
+ subtle spacing these screens used to carry lives in classes now. */
+.sp-card-roomy{padding:24px;margin-bottom:18px}
+.sp-card-tight{padding:22px}
+.sp-scroll-x{overflow-x:auto}
+.sp-mt12{margin-top:12px}
+.sp-mt18{margin-top:18px}
+.sp-m14{margin:14px}
+.sp-mb18{margin-bottom:18px}
+.sp-section-top{border-top:1px solid #eee;margin-top:22px;padding-top:18px}
+/* The QR image starts hidden; the script reveals it through the CSSOM. */
+.wa-qr-image{display:none}

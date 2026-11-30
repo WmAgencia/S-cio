@@ -141,7 +141,7 @@
    '<header class="ps-chat-header"><div class="ps-face">✳</div><div><strong>Sócio · Treinamento</strong><small>'+(i.mode==='voice'?'Thalita · voz e chat':escape(heading))+'</small></div>'+
    '<span class="ps-progress-number">'+progress+'%</span>'+
    button('Recomeçar','data-ps-reset aria-label="Reiniciar entrevista"','btn sm soft')+'</header>'+
-   '<div class="ps-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'" aria-label="Progresso do treinamento"><div style="width:'+progress+'%"></div></div>'+
+   '<div class="ps-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progress+'" aria-label="Progresso do treinamento"><div data-progress-fill="'+progress+'"></div></div>'+
    '<div class="ps-feed" role="log" aria-live="polite" aria-label="Histórico do treinamento">'+(i.messages||[]).slice(-6).map(m=>
      '<div class="ps-line '+(m.role==='user'?'mine':'assistant')+'">'+(m.role==='assistant'?'<span class="ps-small-avatar">✳</span>':'')+
      '<div class="ps-bubble"><small>'+(m.role==='assistant'?'Sócio':'Você')+'</small><p>'+escape(m.body)+'</p></div></div>').join('')+
@@ -202,6 +202,10 @@
     '<span class="ps-pill '+(approved?'approved':'')+'">'+(approved?'Manual aprovado':'Preparação')+'</span></header>'+
    '<div class="ps-training-content">'+(i?conversation(i):welcome())+review()+'</div>'+
    '<p class="ps-training-privacy">Método de vendas compartilhado; serviços, valores, conversas e manual sempre separados por empresa. Treinar não envia WhatsApp nem cria cobranças.</p>';
+  // Progress width is applied through the CSSOM: inline style attributes are
+  // blocked by the Content Security Policy.
+  const fill=host.querySelector('[data-progress-fill]');
+  if(fill)fill.style.width=Math.max(0,Math.min(100,Number(fill.dataset.progressFill)||0))+'%';
   host.querySelectorAll('[data-ps-start]').forEach(b=>b.addEventListener('click',()=>run(async()=>{
    const result=await api('/api/training/interview/start','POST',{mode:b.dataset.psStart});
    state=result;transcriptText='';pendingChoices=[];paint();if(result.interview.mode==='voice'){try{await beginLiveVoice();await say(result.interview.question);}catch(error){toast('Microfone indisponível: '+String(error.message||''),true);}}

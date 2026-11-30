@@ -3,6 +3,17 @@
  'use strict';
  let currentRender=0;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const escAttr=esc;
+ // The Content Security Policy forbids inline style attributes, so chart
+ // geometry travels in data attributes and is applied through the CSSOM after
+ // the markup is in the page. Setting element.style is not an inline style.
+ const applyChartStyles=root=>{
+  if(!root?.querySelectorAll)return;
+  for(const node of root.querySelectorAll('[data-bar-height]'))node.style.height=node.dataset.barHeight;
+  for(const node of root.querySelectorAll('[data-bar-width]'))node.style.width=node.dataset.barWidth;
+  for(const node of root.querySelectorAll('[data-swatch]'))node.style.background=node.dataset.swatch;
+  for(const node of root.querySelectorAll('[data-donut]'))node.style.background=node.dataset.donut;
+ };
  const number=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
  const int=value=>new Intl.NumberFormat('pt-BR').format(number(value));
  const labels={essencial:'Essencial',equipe:'Equipe',voz:'Voz'};
@@ -37,7 +48,7 @@
   return '<div class="master-month-chart" role="img" aria-label="Novas empresas cadastradas por mês nos últimos doze meses">'+
    points.map(p=>'<div class="master-month-col" title="'+esc(p.label)+': '+int(p.count)+' empresa(s)">'+
    '<div class="master-month-value">'+int(p.count)+'</div><div class="master-month-track">'+
-   '<div class="master-month-bar" style="height:'+Math.max(p.count?8:0,Math.round(100*p.count/max))+'%"></div>'+
+   '<div class="master-month-bar" data-bar-height="'+Math.max(p.count?8:0,Math.round(100*p.count/max))+'%"></div>'+
    '</div><span>'+esc(p.label)+'</span></div>').join('')+'</div>';
  };
  const planCounts=tenants=>['essencial','equipe','voz'].map(key=>({key,label:labels[key],count:tenants.filter(t=>t.plan===key).length}));
@@ -46,12 +57,12 @@
   const segments=['#6a46dc','#8e78ed','#c9bdfa'];let progress=0;
   const slices=plans.map((p,i)=>{const start=progress;progress+=all?p.count/all*100:0;return segments[i]+' '+start.toFixed(2)+'% '+progress.toFixed(2)+'%';});
   const donut=all?'conic-gradient('+slices.join(',')+')':'conic-gradient(#ece9f6 0% 100%)';
-  return '<div class="master-plan-chart"><div class="master-donut" role="img" aria-label="Distribuição das empresas por plano" style="background:'+donut+'">'+
+  return '<div class="master-plan-chart"><div class="master-donut" role="img" aria-label="Distribuição das empresas por plano" data-donut="'+escAttr(donut)+'">'+
    '<div class="master-donut-center"><strong>'+int(all)+'</strong><small>empresas</small></div></div>'+
    '<div class="master-plan-legend">'+plans.map((p,i)=>'<div class="master-plan-row">'+
-   '<div class="master-plan-row-top"><span><i style="background:'+segments[i]+'"></i>'+esc(p.label)+'</span>'+
+   '<div class="master-plan-row-top"><span><i data-swatch="'+segments[i]+'"></i>'+esc(p.label)+'</span>'+
    '<strong>'+int(p.count)+' <small>('+Math.round(all?p.count/all*100:0)+'%)</small></strong></div>'+
-   '<div class="master-plan-track"><span style="width:'+Math.round(100*p.count/max)+'%;background:'+segments[i]+'"></span></div></div>').join('')+'</div></div>';
+   '<div class="master-plan-track"><span data-bar-width="'+Math.round(100*p.count/max)+'%" data-swatch="'+segments[i]+'"></span></div></div>').join('')+'</div></div>';
  };
  const statusBadge=value=>'<span class="master-status master-status-'+(value in statusLabels?value:'other')+'">'+esc(statusLabels[value]||value||'Indefinida')+'</span>';
  const feedback=message=>'<div class="master-no-data">'+esc(message)+'</div>';
@@ -124,6 +135,7 @@
   if(serial!==currentRender)return;
   if(!Array.isArray(raw))throw Error('A listagem de empresas não foi retornada.');
   root.innerHTML=mode==='plans'?planView(raw,monitor):overview(raw,monitor);
+  applyChartStyles(root);
   root.querySelectorAll('[data-master-go]').forEach(button=>button.addEventListener('click',()=>{
    if(button.dataset.masterPlan)try{sessionStorage.setItem('socio:master-plan-filter',button.dataset.masterPlan);}catch{}
    const route=button.dataset.masterGo;

@@ -62,8 +62,8 @@ async function mount(){
   '<input type="file" id="adsMediaFile" accept=".mp4,.mov,video/mp4,video/quicktime" required '+
   (canManage?'':'disabled')+'></label><button type="submit" class="btn primary" '+
   (canManage?'':'disabled')+'>Enviar vídeo</button></form>'+
-  '<div id="adsMediaList" style="margin-top:18px"></div>'+
-  '<div style="border-top:1px solid #eee;margin-top:22px;padding-top:18px"><h3>Extensão MCP de mídia</h3>'+
+  '<div id="adsMediaList" class="sp-mt18"></div>'+
+  '<div class="sp-section-top"><h3>Extensão MCP de mídia</h3>'+
   '<p class="form-note">Chaves com validade de 30 dias. A extensão só acessa vídeos da empresa; não tem autorização para criar ou ativar campanhas na Meta.</p>'+
   '<button id="adsMediaMcpCreate" class="btn soft" '+(canManage?'':'disabled')+'>Gerar chave MCP</button> '+
   '<button id="adsMediaMcpRevoke" class="btn soft" '+(canManage?'':'disabled')+'>Revogar chave</button>'+
