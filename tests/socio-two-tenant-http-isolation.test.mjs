@@ -63,7 +63,7 @@ test('Two real HTTP tenants isolate WhatsApp, products/media, training, Meta dec
  assert(ready,'Disposable app failed to start: '+stderr);
  const raw=async(path,method='GET',payload,auth)=>{
   const res=await fetch(base+path,{
-   method,headers:{'Content-Type':'application/json',
+   method,redirect:'manual',headers:{'Content-Type':'application/json',
     ...(auth?{Cookie:auth.cookie,'X-CSRF-Token':auth.csrf,...(auth.expectedTenant?{'X-Socio-Tenant':auth.expectedTenant}:{})}:{})},
    ...(payload===undefined?{}:{body:JSON.stringify(payload)})
   });
@@ -97,6 +97,22 @@ test('Two real HTTP tenants isolate WhatsApp, products/media, training, Meta dec
   return {cookie:r.headers.get('set-cookie')?.split(';')[0],csrf:r.body.csrf};
  };
  const ownerA=await login('A'),ownerB=await login('B');
+ const originalMasterTenant=(await raw('/api/me','GET',undefined,master)).body.tenant.id;
+ const openAds=tenant=>'/api/admin/tenants/'+tenant+'/meta-ads/open';
+ assert.equal((await raw(openAds(ta),'GET',undefined,ownerA)).status,403);
+ assert.equal((await raw(openAds(tb),'GET',undefined,master)).status,404);
+ await db.query("INSERT INTO meta_official_grants(tenant_id,user_id,meta_user_id,token_encrypted,scopes,expires_at) SELECT tenant_id,id,'123','fixture-only',ARRAY['ads_read'],now()+interval '1 hour' FROM users WHERE tenant_id=$1",[ta]);
+ await db.query('INSERT INTO meta_official_account_selections(tenant_id,user_id,account_id,account_name) VALUES($1,(SELECT id FROM users WHERE tenant_id=$1 LIMIT 1),$2,$3)',[ta,'act_123456','Conta A']);
+ const launch=await raw(openAds(ta)+'?act=999999','GET',undefined,master);
+ assert.equal(launch.status,303);
+ assert.equal(launch.headers.get('location'),'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=123456');
+ assert.equal(launch.headers.get('cache-control'),'no-store');
+ assert.equal((await raw(openAds(tb),'GET',undefined,master)).status,404);
+ assert.equal((await raw('/api/me','GET',undefined,master)).body.tenant.id,originalMasterTenant);
+ const masterTenants=(await raw('/api/admin/tenants','GET',undefined,master)).body;
+ assert.equal(masterTenants.find(x=>x.id===ta).meta_account_id,'act_123456');
+ assert.equal(masterTenants.find(x=>x.id===tb).meta_account_id,null);
+
  const identifiers={
   a:{channel:randomUUID(),conversation:randomUUID(),message:randomUUID(),
    product:randomUUID(),job:randomUUID(),version:randomUUID(),decision:randomUUID(),media:randomUUID()},

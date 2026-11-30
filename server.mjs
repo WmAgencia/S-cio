@@ -2210,9 +2210,23 @@ async function handle(req,res){
   needPlatform(a);
   return json(res,200,await getMasterSaasMonitor(pool,a));
  }
+ const masterMetaAds=pathname.match(/^\/api\/admin\/tenants\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/meta-ads\/open$/i);
+ if(method==='GET'&&masterMetaAds){
+  needPlatform(a);
+  const tenantId=masterMetaAds[1];
+  const result=await query("SELECT m.account_id FROM tenants t JOIN meta_official_account_selections m ON m.tenant_id=t.id "+
+   "WHERE t.id=$1 AND COALESCE((t.features->>'meta_ads')::boolean,true)",[tenantId]);
+  const account=result.rows[0]?.account_id?.match(/^act_([0-9]{4,20})$/);
+  if(!account)throw fail(404,'Esta empresa não tem uma conta de anúncios Meta vinculada e disponível.');
+  const destination=new URL('https://adsmanager.facebook.com/adsmanager/manage/campaigns');
+  destination.searchParams.set('act',account[1]);
+  await audit(a,'platform.meta_ads_opened',{targetTenantId:tenantId,accountId:account[0]});
+  res.writeHead(303,{Location:destination.href,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+  return res.end();
+ }
  if(method==='GET'&&pathname==='/api/admin/tenants'){
   needPlatform(a);
-  const r=await query("SELECT t.id,t.name,t.slug,t.plan,t.status,t.cnpj,t.legal_name,t.trade_name,t.features,t.created_at,t.trial_ends_at,t.tax_id_type,(SELECT count(*)::int FROM users u WHERE u.tenant_id=t.id) AS members FROM tenants t ORDER BY t.created_at DESC");
+  const r=await query("SELECT t.id,t.name,t.slug,t.plan,t.status,t.cnpj,t.legal_name,t.trade_name,t.features,t.created_at,t.trial_ends_at,t.tax_id_type,CASE WHEN COALESCE((t.features->>'meta_ads')::boolean,true) AND m.account_id ~ '^act_[0-9]{4,20}$' THEN m.account_id END AS meta_account_id,(SELECT count(*)::int FROM users u WHERE u.tenant_id=t.id) AS members FROM tenants t LEFT JOIN meta_official_account_selections m ON m.tenant_id=t.id ORDER BY t.created_at DESC");
   return json(res,200,r.rows);
  }
  const editMasterTenant=pathname.match(/^\/api\/admin\/tenants\/([a-f0-9-]{36})$/i);
