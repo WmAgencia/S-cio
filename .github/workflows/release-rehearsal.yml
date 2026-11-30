@@ -1,0 +1,96 @@
+name: Homologar publicação do Sócio
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: socio-release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  staging-rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: staging_fixture_only
+          POSTGRES_DB: socio_release_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d socio_release_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:staging_fixture_only@127.0.0.1:5432/socio_release_fixture
+      SOCIO_DB_SCHEMA: socio_app
+      SOCIO_MAINTENANCE_MODE: '1'
+      NODE_ENV: test
+      PORT: '3180'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix baseline --ignore-scripts --no-audit
+          npm ci --prefix candidate --ignore-scripts --no-audit
+      - name: Upgrade and roll back against the same PostgreSQL fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          server_pid=
+          cleanup() {
+            if [[ -n "$server_pid" ]]; then
+              kill "$server_pid" 2>/dev/null || true
+              wait "$server_pid" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+          command -v psql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE SCHEMA socio_app;
+          SQL
+          PGOPTIONS='-c search_path=socio_app,public' psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f baseline/schema.sql >/dev/null
+          node baseline/scripts/socio-migrate.mjs --baseline
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO socio_app.tenants(id,name,slug) VALUES('08d63ced-5912-45ae-91c6-5ef604d95d23','Recovery fixture','release-fixture')"
+          smoke() {
+            local version="$1" ready=
+            node "$version/server.mjs" >"$RUNNER_TEMP/socio-$version.log" 2>&1 &
+            server_pid=$!
+            for attempt in {1..60}; do
+              kill -0 "$server_pid" 2>/dev/null || break
+              if curl --max-time 2 -fsS "http://127.0.0.1:$PORT/health" >"$RUNNER_TEMP/socio-health.json" 2>/dev/null; then
+                ready=yes
+                break
+              fi
+              sleep 1
+            done
+            if [[ -z "$ready" ]]; then
+              cat "$RUNNER_TEMP/socio-$version.log"
+              return 1
+            fi
+            node -e "const v=require(process.argv[1]); if(v.ok!==true||v.database!=='connected'||v.schema!=='socio_app'||v.readOnly!==true)process.exit(1)" "$RUNNER_TEMP/socio-health.json"
+            test "$(psql "$DATABASE_URL" -Atqc "SELECT name FROM socio_app.tenants WHERE slug='release-fixture'")" = 'Recovery fixture'
+            echo "$version: healthy and fixture intact"
+            cleanup
+            server_pid=
+          }
+          smoke baseline
+          smoke candidate
+          smoke baseline
